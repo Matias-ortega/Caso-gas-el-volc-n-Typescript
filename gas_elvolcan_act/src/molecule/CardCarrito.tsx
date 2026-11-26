@@ -14,6 +14,8 @@ function CardCarrito({
   id, titulo, descripcion, precio, imagen, cantidad, stock,
   onCambiarCantidad, onEliminar,
 }: CardCarritoprops) {
+  const precioSeguro = precio ?? 0;
+
   return (
     <div className="card h-100">
       <img
@@ -25,7 +27,7 @@ function CardCarrito({
       <div className="card-body d-flex flex-column text-center">
         <h5 className="card-title">{titulo}</h5>
         <p className="card-text">{descripcion}</p>
-        <p className="card-text">Precio: ${precio.toLocaleString("es-CL")}</p>
+        <p className="card-text">Precio: ${precioSeguro.toLocaleString("es-CL")}</p>
 
         <div className="d-flex align-items-center justify-content-center gap-3 mb-2">
           <button
@@ -39,18 +41,20 @@ function CardCarrito({
           <button
             className="btn btn-outline-secondary btn-sm"
             onClick={() => onCambiarCantidad(id, cantidad + 1)}
-            disabled={cantidad >= stock}
+            disabled={stock <= 0}
           >
             +
           </button>
         </div>
 
+        <p className="card-text text-muted small">Quedan {stock} disponibles</p>
+
         <p className="card-text">
-          <strong>Subtotal: ${(precio * cantidad).toLocaleString("es-CL")}</strong>
+          <strong>Subtotal: ${(precioSeguro * cantidad).toLocaleString("es-CL")}</strong>
         </p>
 
         <button className="btn btn-danger w-100 mt-auto" onClick={() => onEliminar(id)}>
-          Quitar
+          Eliminar
         </button>
       </div>
     </div>

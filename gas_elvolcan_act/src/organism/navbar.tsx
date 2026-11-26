@@ -2,13 +2,15 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 
 function Barra() {
   const navigate = useNavigate();
-  useLocation(); // hace que la barra se actualice al cambiar de página
+  useLocation();
 
   const sesion = JSON.parse(localStorage.getItem("sesion") ?? "null");
-  const rol: string | undefined = sesion?.rol;
+  const rol = sesion?.rol?.toUpperCase();
+  const esCliente = !sesion || rol === "USER" || rol === "CLIENTE";
 
   const cerrarSesion = () => {
     localStorage.removeItem("sesion");
+    localStorage.removeItem("token");
     navigate("/login");
   };
 
@@ -38,31 +40,34 @@ function Barra() {
               <Link to="/productos" className="nav-link">Productos</Link>
             </li>
 
-            {/* Carrito: solo clientes o visitantes */}
-            {(!sesion || rol === "cliente") && (
+            {esCliente && (
               <li className="nav-item">
                 <Link to="/carrito" className="nav-link">Carrito</Link>
               </li>
             )}
 
-            {/* Enlaces por rol */}
-            {rol === "admin" && (
+            {sesion && esCliente && (
+              <li className="nav-item">
+                <Link to="/pedidos" className="nav-link">Mis pedidos</Link>
+              </li>
+            )}
+
+            {rol === "ADMIN" && (
               <li className="nav-item">
                 <Link to="/admin" className="nav-link">Administrar</Link>
               </li>
             )}
-            {rol === "operador" && (
+            {rol === "OPERADOR" && (
               <li className="nav-item">
                 <Link to="/operador" className="nav-link">Pedidos</Link>
               </li>
             )}
-            {rol === "repartidor" && (
+            {rol === "REPARTIDOR" && (
               <li className="nav-item">
                 <Link to="/reparto" className="nav-link">Mis pedidos</Link>
               </li>
             )}
 
-            {/* Sesión */}
             {!sesion ? (
               <>
                 <li className="nav-item">

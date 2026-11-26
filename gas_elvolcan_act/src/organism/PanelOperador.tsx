@@ -1,28 +1,51 @@
-import { useState } from "react";
-import type { Pedido } from "./FormularioPago";
-import { cargarUsuarios } from "./FormularioRegistro";
+import { useEffect, useState } from "react";
+import {
+  obtenerTodosLosPedidos,
+  asignarRepartidorPedido,
+  type PedidoApi,
+} from "../api/pedidosApi";
+import { obtenerUsuarios, type UsuarioApi } from "../api/adminApi";
 
 function PanelOperador() {
-  const [pedidos, setPedidos] = useState<Pedido[]>(() =>
-    JSON.parse(localStorage.getItem("pedidos") ?? "[]")
-  );
+  const [pedidos, setPedidos] = useState<PedidoApi[]>([]);
+  const [repartidores, setRepartidores] = useState<UsuarioApi[]>([]);
   const [elegidos, setElegidos] = useState<Record<number, string>>({});
+  const [cargando, setCargando] = useState(true);
 
-  const repartidores = cargarUsuarios().filter((u) => u.rol === "repartidor");
+  const cargar = async () => {
+    try {
+      const [listaPedidos, listaUsuarios] = await Promise.all([
+        obtenerTodosLosPedidos(),
+        obtenerUsuarios(),
+      ]);
+      setPedidos(listaPedidos);
+      setRepartidores(
+        listaUsuarios.filter((u) => u.rol?.toUpperCase() === "REPARTIDOR")
+      );
+    } finally {
+      setCargando(false);
+    }
+  };
 
-  const asignar = (id: number) => {
-    const email = elegidos[id];
+  useEffect(() => {
+    cargar();
+  }, []);
+
+  const asignar = async (id: number) => {
+    const email = elegidos[id] ?? pedidos.find((p) => p.id === id)?.repartidor ?? "";
     if (!email) {
       alert("Elige un repartidor");
       return;
     }
-    const nuevos = pedidos.map((p) =>
-      p.id === id ? { ...p, repartidor: email, estado: "asignado" as const } : p
-    );
-    setPedidos(nuevos);
-    localStorage.setItem("pedidos", JSON.stringify(nuevos));
+    try {
+      await asignarRepartidorPedido(id, email);
+      await cargar();
+    } catch (e) {
+      alert((e as Error).message);
+    }
   };
 
+  if (cargando) return <p className="text-center">Cargando pedidos...</p>;
   if (pedidos.length === 0) return <h4 className="text-center">No hay pedidos todavía</h4>;
 
   return (
@@ -59,13 +82,19 @@ function PanelOperador() {
                     <div className="d-flex gap-2">
                       <select
                         className="form-select form-select-sm"
-                        value={elegidos[p.id] ?? p.repartidor}
+                        value={elegidos[p.id] ?? p.repartidor ?? ""}
                         onChange={(e) => setElegidos({ ...elegidos, [p.id]: e.target.value })}
                       >
                         <option value="">Elegir...</option>
-                        {repartidores.map((r) => (
-                          <option key={r.email} value={r.email}>{r.nombre}</option>
-                        ))}
+                        {repartidores.map((r) => {
+                          const correo = r.email ?? r.correo ?? "";
+                          const nombre = r.nombre ?? r.nombreCompleto ?? r.username ?? correo;
+                          return (
+                            <option key={r.id} value={correo}>
+                              {nombre} ({correo})
+                            </option>
+                          );
+                        })}
                       </select>
                       <button className="btn btn-primary btn-sm" onClick={() => asignar(p.id)}>
                         Enviar

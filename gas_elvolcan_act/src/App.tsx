@@ -11,6 +11,7 @@ import Pago from './page/pago'
 import Admin from './page/admin'
 import Operador from './page/operador'
 import Reparto from './page/reparto'
+import Pedidos from './page/Pedidos'
 
 function App() {
   
@@ -38,6 +39,8 @@ function App() {
       element={<Registro/>}/>
       <Route path='/pago' 
       element={<Pago/>}/>
+      <Route path='/pedidos' 
+      element={<Pedidos/>}/>
       <Route path='/admin' element={<Admin/>}/>
       <Route path='/operador' element={<Operador/>}/>
       <Route path='/reparto' element={<Reparto/>}/>

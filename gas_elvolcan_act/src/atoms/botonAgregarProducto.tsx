@@ -1,37 +1,38 @@
+import { useState } from "react";
+import { agregarItem } from "../api/carritoApi";
 interface botonAgregarProductoProps {
   id: number;
-  titulo: string;
-  descripcion: string;
-  precio: number;
   stock: number;
-  imagen: string;
+  onAgregado?: () => void;
+  // Props antiguas: ya no se usan, quedan opcionales para no romper otros usos
+  titulo?: string;
+  descripcion?: string;
+  precio?: number;
+  imagen?: string;
 }
 
-function BotonAgregar({ id, titulo, descripcion, precio, stock, imagen }: botonAgregarProductoProps) {
-  const handleAgregar = () => {
-    const carrito = JSON.parse(localStorage.getItem("carrito") ?? "[]");
-    const existente = carrito.find((i: { id: number }) => i.id === id);
+function BotonAgregar({ id, stock, onAgregado }: botonAgregarProductoProps) {
+  const [cargando, setCargando] = useState(false);
 
-    if (existente) {
-      if (existente.cantidad >= stock) {
-        alert("No hay más stock disponible");
-        return;
-      }
-      existente.cantidad += 1;
-    } else {
-      carrito.push({ id, titulo, descripcion, precio, stock, imagen, cantidad: 1 });
+  const handleAgregar = async () => {
+    try {
+      setCargando(true);
+      await agregarItem(id, 1);
+      onAgregado?.(); // la página recarga la lista y el stock aparece descontado
+    } catch (e) {
+      alert((e as Error).message); // "No hay stock suficiente", "Debes iniciar sesión", etc.
+    } finally {
+      setCargando(false);
     }
-
-    localStorage.setItem("carrito", JSON.stringify(carrito));
   };
 
   return (
     <button
       className="btn btn-primary"
       onClick={handleAgregar}
-      disabled={stock < 1}
+      disabled={stock < 1 || cargando}
     >
-      {stock < 1 ? "Sin stock" : "Agregar al carrito"}
+      {stock < 1 ? "Sin stock" : cargando ? "Agregando..." : "Agregar al carrito"}
     </button>
   );
 }

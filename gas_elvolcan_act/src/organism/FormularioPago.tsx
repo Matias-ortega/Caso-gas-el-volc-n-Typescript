@@ -1,97 +1,61 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CampoFormularios from "../molecule/CampoFormularios";
 import BotonFormulario from "../atoms/BotonFormulario";
-export type Estado = "pendiente" | "asignado" | "en camino" | "entregado";
-
-
-interface ItemCarrito {
-  id: number;
-  titulo: string;
-  precio: number;
-  cantidad: number;
-}
-export interface Pedido {
-  id: number;
-  fecha: string;
-  cliente: string;
-  email: string;
-  direccion: string;
-  items: { id: number; titulo: string; precio: number; cantidad: number }[];
-  total: number;
-  estado: Estado;
-  repartidor: string; // email del repartidor ("" si no tiene)
-}
+import { obtenerCarrito, type CarritoApi } from "../api/carritoApi";
+import { procesarPago, type PedidoApi } from "../api/pedidosApi";
 
 function FormularioPago() {
   const sesion = JSON.parse(localStorage.getItem("sesion") ?? "null");
-  const items: ItemCarrito[] = JSON.parse(localStorage.getItem("carrito") ?? "[]");
+  const [carrito, setCarrito] = useState<CarritoApi | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [pagando, setPagando] = useState(false);
 
   const [direccion, setDireccion] = useState("");
   const [tarjeta, setTarjeta] = useState("");
-  
-  const [boleta, setBoleta] = useState<{
-    fecha: string;
-    direccion: string;
-    tarjeta: string;
-    items: ItemCarrito[];
-    total: number;
-  } | null>(null);
+  const [boleta, setBoleta] = useState<PedidoApi | null>(null);
 
-  const total = items.reduce((acc, i) => acc + i.precio * i.cantidad, 0);
+  useEffect(() => {
+    obtenerCarrito()
+      .then(setCarrito)
+      .catch(() => setCarrito(null))
+      .finally(() => setCargando(false));
+  }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    if (direccion.trim().length < 5) return alert("Ingresa una dirección válida");
+    if (!/^\d{16}$/.test(tarjeta.replace(/\s/g, ""))) return alert("La tarjeta debe tener 16 dígitos");
 
-    if (direccion.trim().length < 5) {
-      alert("Ingresa una dirección válida");
-      return;
+    try {
+      setPagando(true);
+      const pedidoCreado = await procesarPago({
+        cliente: sesion?.nombre ?? "Cliente",
+        email: sesion?.email ?? "",
+        direccion: direccion.trim(),
+        tarjeta,
+      });
+      setBoleta(pedidoCreado);
+    } catch (err) {
+      alert((err as Error).message);
+    } finally {
+      setPagando(false);
     }
-    if (!/^\d{16}$/.test(tarjeta.replace(/\s/g, ""))) {
-      alert("La tarjeta debe tener 16 dígitos");
-      return;
-    }
-    const pedidos: Pedido[] = JSON.parse(localStorage.getItem("pedidos") ?? "[]");
-    const nuevoPedido: Pedido = {
-  id: pedidos.length > 0 ? Math.max(...pedidos.map((p) => p.id)) + 1 : 1001,
-  fecha: new Date().toLocaleString("es-CL"),
-  cliente: sesion.nombre,
-  email: sesion.email,
-  direccion: direccion.trim(),
-  items: items.map(({ id, titulo, precio, cantidad }) => ({ id, titulo, precio, cantidad })),
-  total,
-  estado: "pendiente",
-  repartidor: "",
-};
-localStorage.setItem("pedidos", JSON.stringify([...pedidos, nuevoPedido]));
-
-    
-    setBoleta({
-      fecha: new Date().toLocaleString("es-CL"),
-      direccion: direccion.trim(),
-      tarjeta: tarjeta.replace(/\s/g, "").slice(-4),
-      items,
-      total,
-    });
-    localStorage.setItem("carrito", JSON.stringify([]));
   };
 
-  
   if (boleta) {
     return (
       <div className="card mx-auto" style={{ maxWidth: "500px" }}>
         <div className="card-body">
-          <h4 className="text-center">Gas el volcan</h4>
-          <p className="text-center mb-0">BOLETA</p>
-          <p className="text-center text-muted">{boleta.fecha}</p>
+          <h4 className="text-center">Gas el Volcán</h4>
+          <p className="text-center mb-0">BOLETA PEDIDO #{boleta.id}</p>
+          <p className="text-center text-muted">{new Date(boleta.fecha).toLocaleString("es-CL")}</p>
           <hr />
-
-          <p className="mb-1"><strong>Cliente:</strong> {sesion?.nombre}</p>
+          <p className="mb-1"><strong>Cliente:</strong> {boleta.cliente}</p>
           <p className="mb-1"><strong>Dirección:</strong> {boleta.direccion}</p>
-          <p className="mb-1"><strong>Pago:</strong> Tarjeta terminada en {boleta.tarjeta}</p>
+          <p className="mb-1"><strong>Pago:</strong> Tarjeta terminada en {boleta.ultimosDigitos}</p>
+          <p className="mb-1"><strong>Estado:</strong> <span className="badge bg-warning text-dark">{boleta.estado}</span></p>
           <hr />
-
           {boleta.items.map((i) => (
             <div key={i.id} className="d-flex justify-content-between">
               <span>{i.titulo} x{i.cantidad}</span>
@@ -99,29 +63,22 @@ localStorage.setItem("pedidos", JSON.stringify([...pedidos, nuevoPedido]));
             </div>
           ))}
           <hr />
-
           <h5 className="d-flex justify-content-between">
             <span>Total pagado:</span>
             <span>${boleta.total.toLocaleString("es-CL")}</span>
           </h5>
-
-          <p className="text-center text-muted mt-3">¡Gracias por su compra!</p>
-          <Link to="/productos" className="btn btn-primary w-100">Seguir comprando</Link>
+          <div className="d-flex gap-2 mt-3">
+            <Link to="/pedidos" className="btn btn-success w-50">Ver mis pedidos</Link>
+            <Link to="/productos" className="btn btn-primary w-50">Seguir comprando</Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  if (!sesion) {
-    return (
-      <div className="text-center">
-        <h4>Debes iniciar sesión para pagar</h4>
-        <Link to="/login" className="btn btn-primary mt-2">Iniciar sesión</Link>
-      </div>
-    );
-  }
+  if (cargando) return <p className="text-center">Cargando resumen de pago...</p>;
 
-  if (items.length === 0) {
+  if (!carrito || carrito.items.length === 0) {
     return (
       <div className="text-center">
         <h4>Tu carrito está vacío</h4>
@@ -130,16 +87,12 @@ localStorage.setItem("pedidos", JSON.stringify([...pedidos, nuevoPedido]));
     );
   }
 
-
   return (
     <form onSubmit={handleSubmit} noValidate style={{ maxWidth: "420px" }} className="mx-auto">
-      <p>Total a pagar: <strong>${total.toLocaleString("es-CL")}</strong></p>
-
+      <p>Total a pagar: <strong>${carrito.total.toLocaleString("es-CL")}</strong></p>
       <CampoFormularios etiqueta="Dirección de entrega" tipo="text" nombre="direccion" valor={direccion} alCambiar={setDireccion} />
       <CampoFormularios etiqueta="Número de tarjeta" tipo="text" nombre="tarjeta" valor={tarjeta} alCambiar={setTarjeta} />
-
-
-      <BotonFormulario texto="Pagar" />
+      <BotonFormulario texto={pagando ? "Procesando..." : "Pagar"} />
     </form>
   );
 }

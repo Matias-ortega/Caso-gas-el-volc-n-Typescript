@@ -1,18 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CampoFormularios from "../molecule/CampoFormularios";
 import BotonFormulario from "../atoms/BotonFormulario";
-import { productosIniciales } from "../page/productos";
-import type { Producto } from "../page/productos";
-
-function cargarProductos(): Producto[] {
-  const guardados = localStorage.getItem("productos");
-  if (guardados) return JSON.parse(guardados);
-  localStorage.setItem("productos", JSON.stringify(productosIniciales));
-  return productosIniciales;
-}
+import {
+  obtenerProductosAdmin,
+  crearProductoAdmin,
+  actualizarProductoAdmin,
+  eliminarProductoAdmin,
+  obtenerUsuarios,
+  cambiarRolUsuario,
+  type ProductoBackend,
+  type UsuarioApi,
+} from "../api/adminApi";
 
 function PanelAdmin() {
-  const [productos, setProductos] = useState<Producto[]>(cargarProductos);
+  const [productos, setProductos] = useState<ProductoBackend[]>([]);
+  const [usuarios, setUsuarios] = useState<UsuarioApi[]>([]);
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [titulo, setTitulo] = useState("");
   const [descripcion, setDescripcion] = useState("");
@@ -21,10 +23,18 @@ function PanelAdmin() {
   const [imagen, setImagen] = useState("");
   const [error, setError] = useState("");
 
-  const guardar = (nuevos: Producto[]) => {
-    setProductos(nuevos);
-    localStorage.setItem("productos", JSON.stringify(nuevos));
+  const cargarTodo = async () => {
+    const [listaProd, listaUsr] = await Promise.all([
+      obtenerProductosAdmin(),
+      obtenerUsuarios(),
+    ]);
+    setProductos(listaProd);
+    setUsuarios(listaUsr);
   };
+
+  useEffect(() => {
+    cargarTodo();
+  }, []);
 
   const limpiar = () => {
     setEditandoId(null);
@@ -36,7 +46,7 @@ function PanelAdmin() {
     setError("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -54,27 +64,29 @@ function PanelAdmin() {
     }
 
     const datos = {
-      titulo: titulo.trim(),
+      nombre: titulo.trim(),
       descripcion: descripcion.trim(),
       precio: Number(precio),
       stock: Number(stock),
       imagen: imagen.trim(),
     };
 
-    if (editandoId !== null) {
-      // Modificar
-      guardar(productos.map((p) => (p.id === editandoId ? { ...p, ...datos } : p)));
-    } else {
-      // Agregar
-      const nuevoId = productos.length > 0 ? Math.max(...productos.map((p) => p.id)) + 1 : 1;
-      guardar([...productos, { id: nuevoId, ...datos }]);
+    try {
+      if (editandoId !== null) {
+        await actualizarProductoAdmin(editandoId, datos);
+      } else {
+        await crearProductoAdmin(datos);
+      }
+      limpiar();
+      await cargarTodo();
+    } catch (err) {
+      setError((err as Error).message);
     }
-    limpiar();
   };
 
-  const editar = (p: Producto) => {
+  const editar = (p: ProductoBackend) => {
     setEditandoId(p.id);
-    setTitulo(p.titulo);
+    setTitulo(p.nombre);
     setDescripcion(p.descripcion);
     setPrecio(String(p.precio));
     setStock(String(p.stock));
@@ -82,69 +94,117 @@ function PanelAdmin() {
     setError("");
   };
 
-  const eliminar = (id: number) => {
+  const eliminar = async (id: number) => {
     if (!confirm("¿Eliminar este producto?")) return;
-    guardar(productos.filter((p) => p.id !== id));
+    await eliminarProductoAdmin(id);
     if (editandoId === id) limpiar();
+    await cargarTodo();
+  };
+
+  const handleCambioRol = async (usuarioId: number, nuevoRol: string) => {
+    try {
+      await cambiarRolUsuario(usuarioId, nuevoRol);
+      await cargarTodo();
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   return (
-    <div className="row">
-      {/* Formulario */}
-      <div className="col-lg-4 mb-4">
-        <h5>{editandoId !== null ? `Editando producto ${editandoId}` : "Agregar producto"}</h5>
-        <form onSubmit={handleSubmit} noValidate>
-          <CampoFormularios etiqueta="Título" tipo="text" nombre="titulo" valor={titulo} alCambiar={setTitulo} />
-          <CampoFormularios etiqueta="Descripción" tipo="text" nombre="descripcion" valor={descripcion} alCambiar={setDescripcion} />
-          <CampoFormularios etiqueta="Precio" tipo="number" nombre="precio" valor={precio} alCambiar={setPrecio} />
-          <CampoFormularios etiqueta="Stock" tipo="number" nombre="stock" valor={stock} alCambiar={setStock} />
-          <CampoFormularios etiqueta="Imagen (ruta)" tipo="text" nombre="imagen" valor={imagen} alCambiar={setImagen} />
+    <div>
+      <div className="row">
+        <div className="col-lg-4 mb-4">
+          <h5>{editandoId !== null ? `Editando producto ${editandoId}` : "Agregar producto"}</h5>
+          <form onSubmit={handleSubmit} noValidate>
+            <CampoFormularios etiqueta="Título" tipo="text" nombre="titulo" valor={titulo} alCambiar={setTitulo} />
+            <CampoFormularios etiqueta="Descripción" tipo="text" nombre="descripcion" valor={descripcion} alCambiar={setDescripcion} />
+            <CampoFormularios etiqueta="Precio" tipo="number" nombre="precio" valor={precio} alCambiar={setPrecio} />
+            <CampoFormularios etiqueta="Stock" tipo="number" nombre="stock" valor={stock} alCambiar={setStock} />
+            <CampoFormularios etiqueta="Imagen (ruta)" tipo="text" nombre="imagen" valor={imagen} alCambiar={setImagen} />
 
-          {error && <div className="alert alert-danger">{error}</div>}
-          <BotonFormulario texto={editandoId !== null ? "Guardar cambios" : "Agregar"} />
-          {editandoId !== null && (
-            <button type="button" className="btn btn-secondary w-100 mt-2" onClick={limpiar}>
-              Cancelar
-            </button>
-          )}
-        </form>
+            {error && <div className="alert alert-danger">{error}</div>}
+            <BotonFormulario texto={editandoId !== null ? "Guardar cambios" : "Agregar"} />
+            {editandoId !== null && (
+              <button type="button" className="btn btn-secondary w-100 mt-2" onClick={limpiar}>
+                Cancelar
+              </button>
+            )}
+          </form>
+        </div>
+
+        <div className="col-lg-8">
+          <div className="table-responsive">
+            <table className="table align-middle">
+              <thead>
+                <tr>
+                  <th>Imagen</th>
+                  <th>Título</th>
+                  <th>Precio</th>
+                  <th>Stock</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {productos.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <img src={p.imagen} alt={p.nombre} style={{ height: 40, width: 40, objectFit: "contain" }} />
+                    </td>
+                    <td>{p.nombre}</td>
+                    <td>${p.precio.toLocaleString("es-CL")}</td>
+                    <td>{p.stock}</td>
+                    <td className="text-end">
+                      <button className="btn btn-outline-primary btn-sm me-2" onClick={() => editar(p)}>
+                        Editar
+                      </button>
+                      <button className="btn btn-outline-danger btn-sm" onClick={() => eliminar(p.id)}>
+                        Eliminar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
-      {/* Tabla */}
-      <div className="col-lg-8">
-        <div className="table-responsive">
-          <table className="table align-middle">
-            <thead>
-              <tr>
-                <th>Imagen</th>
-                <th>Título</th>
-                <th>Precio</th>
-                <th>Stock</th>
-                <th></th>
+      <hr className="my-5" />
+      <h2 className="text-center mb-4">ADMINISTRAR ROLES DE USUARIOS</h2>
+      <div className="table-responsive">
+        <table className="table align-middle">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nombre</th>
+              <th>Email</th>
+              <th>Rol actual</th>
+              <th>Cambiar rol</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usuarios.map((u) => (
+              <tr key={u.id}>
+                <td>{u.id}</td>
+                <td>{u.nombre ?? u.nombreCompleto ?? u.username ?? "-"}</td>
+                <td>{u.email ?? u.correo ?? "-"}</td>
+                <td><span className="badge text-bg-dark">{u.rol}</span></td>
+                <td style={{ maxWidth: "200px" }}>
+                  <select
+                    className="form-select form-select-sm"
+                    value={u.rol}
+                    onChange={(e) => handleCambioRol(u.id, e.target.value)}
+                  >
+                    <option value="USER">USER (Cliente)</option>
+                    <option value="OPERADOR">OPERADOR</option>
+                    <option value="REPARTIDOR">REPARTIDOR</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {productos.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <img src={p.imagen} alt={p.titulo} style={{ height: 40, width: 40, objectFit: "contain" }} />
-                  </td>
-                  <td>{p.titulo}</td>
-                  <td>${p.precio.toLocaleString("es-CL")}</td>
-                  <td>{p.stock}</td>
-                  <td className="text-end">
-                    <button className="btn btn-outline-primary btn-sm me-2" onClick={() => editar(p)}>
-                      Editar
-                    </button>
-                    <button className="btn btn-outline-danger btn-sm" onClick={() => eliminar(p.id)}>
-                      Eliminar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

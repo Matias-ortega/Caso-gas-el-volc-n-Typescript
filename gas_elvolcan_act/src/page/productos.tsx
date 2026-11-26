@@ -1,5 +1,5 @@
 import CardProductos from "../molecule/CardProducto";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface Producto {
   id: number;
@@ -9,143 +9,117 @@ export interface Producto {
   stock: number;
   imagen: string;
 }
-export const productosIniciales: Producto[] = [
-  {
-    id: 1,
-    titulo: "Galon de gas de 5kg",
-    descripcion: "Cilindro de gas licuado de petróleo 5 kg. Para uso residencial (cocina, calefacción pequeña).",
-    precio: 6000,
-    stock: 80,
-    imagen: "/img/galon_5kg.jpg",
-  },
-  {
-    id: 2,
-    titulo: "Galon de gas de 11kg",
-    descripcion: "Cilindro estándar doméstico. El más utilizado en hogares chilenos. Compatible con reguladores estándar.",
-    precio: 11000,
-    stock: 200,
-    imagen: "/img/galon_11kg.jpg",
-  },
-  {
-    id: 3,
-    titulo: "Galon de gas de 15kg",
-    descripcion: "Cilindro de mayor capacidad para hogares de alto consumo o locales pequeños.",
-    precio: 14500,
-    stock: 90,
-    imagen: "/img/galon_15kg.jpg",
-  },
-  {
-    id: 4,
-    titulo: "Galon de gas de 45kg",
-    descripcion: "Cilindro industrial. Uso comercial: restaurantes, talleres, calefacción de locales.",
-    precio: 40000,
-    stock: 30,
-    imagen: "/img/galon_de_45kg.jpg",
-  },
-  {
-    id: 5,
-    titulo: "Regulador doméstico estándar",
-    descripcion: "Regulador de 1 etapa para cilindros 5, 11 y 15 kg. Presión de salida 28 mbar.",
-    precio: 8200,
-    stock: 45,
-    imagen: "/img/Regulador_domestico.jpg",
-  },
-  {
-    id: 6,
-    titulo: "Regulador de alta presión",
-    descripcion: "Regulador para cocinas industriales o equipos de mayor consumo. Presión regulable.",
-    precio: 17000,
-    stock: 12,
-    imagen: "/img/Regulador_alta_presion.jpg",
-  },
-  {
-    id: 7,
-    titulo: "Regulador dual",
-    descripcion: "Permite conectar dos artefactos simultáneamente al mismo cilindro.",
-    precio: 13500,
-    stock: 18,
-    imagen: "/img/Regulador_dual.jpg",
-  },
-  {
-    id: 8,
-    titulo: "Manguera gas 1.5 m",
-    descripcion: "Manguera flexible homologada. Diámetro interior 9mm. Compatible con reguladores estándar.",
-    precio: 3500,
-    stock: 80,
-    imagen: "/img/Mangera_1_5.jpg",
-  },
-  {
-    id: 9,
-    titulo: "Manguera gas 3 m",
-    descripcion: "Manguera larga para instalaciones donde el artefacto está alejado del cilindro.",
-    precio: 6200,
-    stock: 50,
-    imagen: "/img/Mangera_3m.jpg",
-  },
-  {
-    id: 10,
-    titulo: "Abrazadera metálica",
-    descripcion: "Abrazadera de acero para asegurar la conexión manguera-regulador y manguera-artefacto.",
-    precio: 800,
-    stock: 200,
-    imagen: "/img/Abrazaderas.jpg",
-  },
-  {
-    id: 11,
-    titulo: "Kit conexión completo (regulador + manguera 1.5m + abrazaderas)",
-    descripcion: "Todo lo necesario para instalar un cilindro nuevo.",
-    precio: 11500,
-    stock: 25,
-    imagen: "/img/Kit.jpg",
-  },
-  {
-    id: 12,
-    titulo: "Carro porta cilindro 11/15 kg",
-    descripcion: "Carro metálico con ruedas para transportar cilindros dentro del hogar con seguridad.",
-    precio: 11000,
-    stock: 20,
-    imagen: "/img/Carro_que_carrea.jpg",
-  },
-  {
-    id: 13,
-    titulo: "Tapa protectora para válvula",
-    descripcion: "Tapa de plástico ABS para proteger la válvula del cilindro durante el transporte.",
-    precio: 1200,
-    stock: 60,
-    imagen: "/img/tapa_proctetora.jpg",
-  },
-  {
-    id: 14,
-    titulo: "Detector de gas a batería",
-    descripcion: "Sensor electroquímico. Alarma sonora y visual ante fuga de gas GLP o metano.",
-    precio: 17000,
-    stock: 8,
-    imagen: "/img/Dectetor_de_gas.jpg",
-  },
-];
+
+interface ProductoApi {
+  id: number;
+  nombre: string;
+  descripcion: string;
+  precio: number;
+  stock: number;
+  imagen: string;
+}
+
+const API_URL =
+  import.meta.env.VITE_API_PRODUCTOS_URL ?? "http://localhost:8083/api/productos";
+
+// ... deja aquí tu arreglo productosIniciales tal cual lo tenías ...
+export const productosIniciales: Producto[] = [ /* ...los 14 productos... */ ];
 
 function Productos() {
-  const [productos] = useState<Producto[]>(() => {
-  const guardados = localStorage.getItem("productos");
-  if (guardados) return JSON.parse(guardados);
+  const [productos, setProductos] = useState<ProductoApi[]>([]);
+  const [busqueda, setBusqueda] = useState("");
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(0);
 
-  localStorage.setItem("productos", JSON.stringify(productosIniciales));
-  return productosIniciales;
-});
+  useEffect(() => {
+    const controller = new AbortController();
 
- return (
-  <div className="container-fluid px-3 px-md-4 mt-3">
-    <h1 className="text-center mb-4">PRODUCTOS</h1>
+    const timeout = setTimeout(async () => {
+      try {
+        setCargando(true);
+        setError(null);
 
-    <div className="row g-3">
-      {productos.map((p) => (
-        <div key={p.id} className="col-12 col-md-6 col-lg-4 col-xl-3">
-          <CardProductos {...p} />
+        const url = busqueda.trim()
+          ? `${API_URL}?nombre=${encodeURIComponent(busqueda.trim())}`
+          : API_URL;
+
+        const resp = await fetch(url, { signal: controller.signal });
+        if (!resp.ok) throw new Error(`Error ${resp.status}`);
+
+        const data = await resp.json();
+        setProductos(
+          data.map((p: any): ProductoApi => ({
+            id: p.id,
+            nombre: p.nombre ?? p.titulo ?? "",
+            descripcion: p.descripcion ?? "",
+            precio: p.precio,
+            stock: p.stock,
+            imagen: p.imagen ?? p.imagenUrl ?? p.urlImagen ?? "",
+          }))
+        );
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+        console.error(e);
+        setError("No se pudieron cargar los productos desde el servidor.");
+
+        // Respaldo local
+        setProductos(
+          productosIniciales
+            .filter((p) => p.titulo.toLowerCase().includes(busqueda.trim().toLowerCase()))
+            .map((p) => ({
+              id: p.id,
+              nombre: p.titulo,
+              descripcion: p.descripcion,
+              precio: p.precio,
+              stock: p.stock,
+              imagen: p.imagen,
+            }))
+        );
+      } finally {
+        setCargando(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [busqueda, recarga]);
+
+  return (
+    <div className="container-fluid px-3 px-md-4 mt-3">
+      <h1 className="text-center mb-4">PRODUCTOS</h1>
+
+      <div className="row justify-content-center mb-4">
+        <div className="col-12 col-md-6">
+          <input
+            type="text"
+            className="form-control"
+            placeholder="Buscar producto por nombre..."
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+          />
         </div>
-      ))}
+      </div>
+
+      {error && <div className="alert alert-warning text-center">{error}</div>}
+
+      {cargando ? (
+        <p className="text-center">Cargando productos...</p>
+      ) : productos.length === 0 ? (
+        <p className="text-center">No se encontraron productos.</p>
+      ) : (
+        <div className="row g-3">
+          {productos.map((p) => (
+            <div key={p.id} className="col-12 col-md-6 col-lg-4 col-xl-3">
+              <CardProductos {...p} onAgregado={() => setRecarga((r) => r + 1)} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
-  </div>
-);
+  );
 }
 
 export default Productos;
