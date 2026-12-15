@@ -3,7 +3,7 @@ import PanelAdmin from "../organism/PanelAdmin.tsx";
 function Admin() {
   const sesion = JSON.parse(localStorage.getItem("sesion") ?? "null");
 
-  if (sesion?.rol !== "admin") {
+  if (sesion?.rol?.toUpperCase() !== "ADMIN") {
     return <h2 className="text-center mt-4">No tienes permiso para ver esta página</h2>;
   }
 

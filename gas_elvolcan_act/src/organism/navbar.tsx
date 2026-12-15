@@ -47,9 +47,14 @@ function Barra() {
             )}
 
             {sesion && esCliente && (
-              <li className="nav-item">
-                <Link to="/pedidos" className="nav-link">Mis pedidos</Link>
-              </li>
+              <>
+                <li className="nav-item">
+                  <Link to="/pedidos" className="nav-link">Mis pedidos</Link>
+                </li>
+                <li className="nav-item">
+                  <Link to="/mensajes" className="nav-link">Mensajes</Link>
+                </li>
+              </>
             )}
 
             {rol === "ADMIN" && (

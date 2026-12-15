@@ -12,6 +12,7 @@ import Admin from './page/admin'
 import Operador from './page/operador'
 import Reparto from './page/reparto'
 import Pedidos from './page/Pedidos'
+import Mensajes from './page/Mensajes'
 
 function App() {
   
@@ -37,6 +38,8 @@ function App() {
       element={<Login/>}/>
       <Route path='/registro' 
       element={<Registro/>}/>
+      <Route path='/mensajes'
+       element={<Mensajes/>}/>
       <Route path='/pago' 
       element={<Pago/>}/>
       <Route path='/pedidos' 

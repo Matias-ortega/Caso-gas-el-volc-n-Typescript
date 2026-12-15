@@ -11,10 +11,19 @@ import {
   type ProductoBackend,
   type UsuarioApi,
 } from "../api/adminApi";
+import {
+  obtenerTodosLosMensajes,
+  responderMensaje,
+  eliminarMensaje,
+  type MensajeApi,
+} from "../api/mensajesApi";
 
 function PanelAdmin() {
   const [productos, setProductos] = useState<ProductoBackend[]>([]);
   const [usuarios, setUsuarios] = useState<UsuarioApi[]>([]);
+  const [mensajes, setMensajes] = useState<MensajeApi[]>([]);
+  const [respuestasTexto, setRespuestasTexto] = useState<Record<number, string>>({});
+
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [titulo, setTitulo] = useState("");
   const [descripcion, setDescripcion] = useState("");
@@ -24,12 +33,14 @@ function PanelAdmin() {
   const [error, setError] = useState("");
 
   const cargarTodo = async () => {
-    const [listaProd, listaUsr] = await Promise.all([
+    const [listaProd, listaUsr, listaMsg] = await Promise.all([
       obtenerProductosAdmin(),
       obtenerUsuarios(),
+      obtenerTodosLosMensajes().catch(() => [] as MensajeApi[]),
     ]);
     setProductos(listaProd);
     setUsuarios(listaUsr);
+    setMensajes(listaMsg);
   };
 
   useEffect(() => {
@@ -104,6 +115,31 @@ function PanelAdmin() {
   const handleCambioRol = async (usuarioId: number, nuevoRol: string) => {
     try {
       await cambiarRolUsuario(usuarioId, nuevoRol);
+      await cargarTodo();
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  };
+
+  const handleResponderMensaje = async (id: number) => {
+    const texto = (respuestasTexto[id] ?? "").trim();
+    if (!texto) {
+      alert("Escribe una respuesta antes de enviar.");
+      return;
+    }
+    try {
+      await responderMensaje(id, texto);
+      setRespuestasTexto((prev) => ({ ...prev, [id]: "" }));
+      await cargarTodo();
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  };
+
+  const handleEliminarMensaje = async (id: number) => {
+    if (!confirm("¿Eliminar este mensaje?")) return;
+    try {
+      await eliminarMensaje(id);
       await cargarTodo();
     } catch (err) {
       alert((err as Error).message);
@@ -206,6 +242,82 @@ function PanelAdmin() {
           </tbody>
         </table>
       </div>
+
+      <hr className="my-5" />
+      <h2 className="text-center mb-4">MENSAJES DE CLIENTES</h2>
+      {mensajes.length === 0 ? (
+        <p className="text-center text-muted mb-5">No hay mensajes de clientes.</p>
+      ) : (
+        <div className="row g-3 mb-5">
+          {mensajes.map((m) => (
+            <div key={m.id} className="col-12 col-md-6">
+              <div className="card h-100">
+                <div className="card-body">
+                  <div className="d-flex justify-content-between align-items-center">
+                    <h5 className="mb-0">
+                      #{m.id} - {m.titulo}
+                    </h5>
+                    <span
+                      className={`badge ${
+                        m.estado === "RESPONDIDO"
+                          ? "bg-success"
+                          : "bg-warning text-dark"
+                      }`}
+                    >
+                      {m.estado}
+                    </span>
+                  </div>
+                  <small className="text-muted d-block mb-2">
+                    De: <strong>{m.usuarioEmail}</strong> •{" "}
+                    {new Date(m.fechaCreacion).toLocaleString("es-CL")}
+                  </small>
+
+                  <p className="mb-3">{m.body}</p>
+
+                  {m.respuesta && (
+                    <div className="alert alert-secondary py-2">
+                      <strong>Respuesta enviada:</strong> {m.respuesta}
+                    </div>
+                  )}
+
+                  <div className="input-group input-group-sm mt-2">
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder={
+                        m.respuesta
+                          ? "Actualizar respuesta..."
+                          : "Escribe una respuesta para el cliente..."
+                      }
+                      value={respuestasTexto[m.id] ?? ""}
+                      onChange={(e) =>
+                        setRespuestasTexto((prev) => ({
+                          ...prev,
+                          [m.id]: e.target.value,
+                        }))
+                      }
+                    />
+                    <button
+                      className="btn btn-dark"
+                      type="button"
+                      onClick={() => handleResponderMensaje(m.id)}
+                    >
+                      Responder
+                    </button>
+                    <button
+                      className="btn btn-outline-danger"
+                      type="button"
+                      onClick={() => handleEliminarMensaje(m.id)}
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
